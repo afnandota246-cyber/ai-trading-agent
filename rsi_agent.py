@@ -1,12 +1,24 @@
+import os
+import requests
 import yfinance as yf
 import pandas as pd
 from alpaca.trading.client import TradingClient
 from alpaca.trading.requests import MarketOrderRequest
 from alpaca.trading.enums import OrderSide, TimeInForce
 
-# Hardcoded Alpaca Paper Trading Credentials (Safe for Paper Trading)
 API_KEY = "PKD6MFY2RDL3YCAWGJTS5KRAUY"
 API_SECRET = "8YkfdAdbbwG4y2QCvCxcrAkz7MBAjhFUtdBjCPDhb1Dw"
+
+TELEGRAM_TOKEN = "9136599866:AAGGXJmdilzAQ1W0L4WWmzU85VsZ3_niLog"
+TELEGRAM_CHAT_ID = "1466036188"
+
+def send_telegram(message):
+    try:
+        url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+        payload = {"chat_id": TELEGRAM_CHAT_ID, "text": message}
+        requests.post(url, json=payload, timeout=10)
+    except Exception as e:
+        print(f"Failed to send Telegram notification: {e}")
 
 def calculate_rsi(series, period=14):
     delta = series.diff()
@@ -16,8 +28,7 @@ def calculate_rsi(series, period=14):
     return 100 - (100 / (1 + rs))
 
 def run_rsi_agent():
-    print("RSI Trading Agent running check...")
-    
+    log_msg = "🤖 RSI Trading Agent running check...\n"
     symbol = "SPY"
     
     df = yf.download(symbol, period="3mo", interval="1d", progress=False)
@@ -25,14 +36,16 @@ def run_rsi_agent():
         df.columns = df.columns.get_level_values(0)
         
     if df.empty:
-        print("Error: Could not fetch market data.")
+        error_msg = "Error: Could not fetch market data."
+        print(error_msg)
+        send_telegram(log_msg + error_msg)
         return
 
     df['RSI'] = calculate_rsi(df['Close'], 14)
     latest_rsi = df['RSI'].iloc[-1]
     latest_close = df['Close'].iloc[-1]
     
-    print(f"[{symbol}] Latest Close: ${latest_close:,.2f} | Latest RSI: {latest_rsi:.2f}")
+    log_msg += f"[{symbol}] Close: ${latest_close:,.2f} | RSI: {latest_rsi:.2f}\n"
     
     trading_client = TradingClient(API_KEY, API_SECRET, paper=True)
     
@@ -40,13 +53,15 @@ def run_rsi_agent():
     has_position = any(p.symbol == symbol for p in positions)
     current_qty = int(positions[0].qty) if has_position else 0
     
-    print(f"Current Alpaca Position in {symbol}: {current_qty} shares")
+    log_msg += f"Position: {current_qty} shares\n"
     
     BUY_THRESHOLD = 30.0
     SELL_THRESHOLD = 60.0
     
     if latest_rsi < BUY_THRESHOLD and not has_position:
-        print(f"[Decision]: RSI ({latest_rsi:.2f}) is below {BUY_THRESHOLD} (Oversold). Buying 1 share...")
+        action_msg = f"[Decision]: RSI ({latest_rsi:.2f}) < {BUY_THRESHOLD} (Oversold). Buying 1 share..."
+        log_msg += action_msg
+        print(action_msg)
         order_data = MarketOrderRequest(
             symbol=symbol,
             qty=1,
@@ -54,10 +69,12 @@ def run_rsi_agent():
             time_in_force=TimeInForce.GTC
         )
         order = trading_client.submit_order(order_data)
-        print(f"Buy order submitted! ID: {order.id}")
+        log_msg += f"\n✅ Buy order submitted! ID: {order.id}"
         
     elif latest_rsi > SELL_THRESHOLD and has_position:
-        print(f"[Decision]: RSI ({latest_rsi:.2f}) is above {SELL_THRESHOLD} (Overbought). Selling position...")
+        action_msg = f"[Decision]: RSI ({latest_rsi:.2f}) > {SELL_THRESHOLD} (Overbought). Selling position..."
+        log_msg += action_msg
+        print(action_msg)
         order_data = MarketOrderRequest(
             symbol=symbol,
             qty=current_qty,
@@ -65,10 +82,15 @@ def run_rsi_agent():
             time_in_force=TimeInForce.GTC
         )
         order = trading_client.submit_order(order_data)
-        print(f"Sell order submitted! ID: {order.id}")
+        log_msg += f"\n✅ Sell order submitted! ID: {order.id}"
         
     else:
-        print(f"[Decision]: RSI ({latest_rsi:.2f}) is in neutral zone or conditions not met. Holding position.")
+        action_msg = f"[Decision]: RSI ({latest_rsi:.2f}) in neutral zone. Holding."
+        log_msg += action_msg
+        print(action_msg)
+        
+    # Send full summary to Telegram
+    send_telegram(log_msg)
 
 if __name__ == "__main__":
     run_rsi_agent()
