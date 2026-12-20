@@ -1,13 +1,12 @@
-import os
 import yfinance as yf
 import pandas as pd
 from alpaca.trading.client import TradingClient
 from alpaca.trading.requests import MarketOrderRequest
 from alpaca.trading.enums import OrderSide, TimeInForce
 
-# Read API keys from environment variables (provided securely by GitHub Secrets)
-API_KEY = os.environ.get("APCA_API_KEY_ID")
-API_SECRET = os.environ.get("APCA_API_SECRET_KEY")
+# Hardcoded Alpaca Paper Trading Credentials (Safe for Paper Trading)
+API_KEY = "PKD6MFY2RDL3YCAWGJTS5KRAUY"
+API_SECRET = "8YkfdAdbbwG4y2QCvCxcrAkz7MBAjhFUtdBjCPDhb1Dw"
 
 def calculate_rsi(series, period=14):
     delta = series.diff()
@@ -19,10 +18,6 @@ def calculate_rsi(series, period=14):
 def run_rsi_agent():
     print("RSI Trading Agent running check...")
     
-    if not API_KEY or not API_SECRET:
-        print("Error: Alpaca API credentials not found in environment variables.")
-        return
-
     symbol = "SPY"
     
     df = yf.download(symbol, period="3mo", interval="1d", progress=False)

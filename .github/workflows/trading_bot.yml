@@ -2,9 +2,8 @@ name: AI Trading Agent
 
 on:
   schedule:
-    # Runs Monday through Friday at 21:10 UTC (approx. 4:10 PM EST / market close)
     - cron: '10 21 * * 1-5'
-  workflow_dispatch: # Allows manual trigger from GitHub UI
+  workflow_dispatch:
 
 jobs:
   trade:
@@ -24,8 +23,5 @@ jobs:
           pip install alpaca-py yfinance pandas
 
       - name: Run Trading Agent
-        env:
-          APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
-          APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
         run: |
           python rsi_agent.py
